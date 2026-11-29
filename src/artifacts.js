@@ -34,9 +34,12 @@ export async function artifacts(req,res,ctx){
   const scope=decodeURIComponent(match[1]),thread=match[2],requested=native?req.body?.path:req.query.path;
   const {real,stat}=await resolveArtifact(scope,thread,requested,ctx);
   const extension=path.extname(real).toLowerCase(),name=path.basename(real);res.set('Cache-Control','no-store');
-  if(native){res.json(ctx.localFiles.issue({scope,thread,requested},real,stat));return true;}
+  if(native){res.json(ctx.localFiles.issue({scope,thread,requested},real,stat,req.body?.action));return true;}
   const browser=!!imageTypes[extension]||extension==='.pdf'||textTypes.has(extension);
-  const describe=record=>res.json({...record,open:{browser,native:localClient(req,ctx.auth)&&ctx.localFiles.allowed(real)}});
+  const describe=record=>{
+    const local=localClient(req,ctx.auth)?ctx.localFiles.capabilities(real):{native:false,folder:false};
+    res.json({...record,open:{browser,...local}});
+  };
   if(req.query.open==='1'){
     if(!browser)throw fault('浏览器不支持直接打开此格式',415);
     const type=imageTypes[extension]||(extension==='.pdf'?'application/pdf':extension==='.html'||extension==='.htm'?'text/html':'text/plain');

@@ -9,8 +9,9 @@ const openLabel=document.createElement('summary');openLabel.className='artifact-
 const openOptions=document.createElement('div');openOptions.className='artifact-open-options';
 const openBrowser=document.createElement('a');openBrowser.textContent='浏览器打开';openBrowser.target='_blank';openBrowser.rel='noopener noreferrer';openBrowser.onclick=()=>{openFile.open=false;};
 const openNative=document.createElement('button');openNative.type='button';openNative.textContent='默认程序打开';
+const openFolder=document.createElement('button');openFolder.type='button';openFolder.textContent='打开所在文件夹';
 const openError=document.createElement('p');openError.setAttribute('role','status');openError.hidden=true;
-openOptions.append(openBrowser,openNative,openError);openFile.append(openLabel,openOptions);panel.querySelector('a.artifact-download').before(openFile);
+openOptions.append(openBrowser,openNative,openFolder,openError);openFile.append(openLabel,openOptions);panel.querySelector('a.artifact-download').before(openFile);
 document.addEventListener('pointerdown',event=>{if(!openFile.contains(event.target))openFile.open=false;});
 const viewer=imageViewer();
 document.body.append(scrim,panel);let request=0,lastFocus;
@@ -27,7 +28,7 @@ panel.querySelector('.artifact-close').onclick=close;scrim.onclick=close;documen
 export async function preview(path,context){
   const requestedPath=path;
   path=normalizeArtifactPath(path);
-  openFile.hidden=true;openFile.open=false;openError.hidden=true;openBrowser.removeAttribute('href');openNative.onclick=null;
+  openFile.hidden=true;openFile.open=false;openError.hidden=true;openBrowser.removeAttribute('href');openNative.onclick=openFolder.onclick=null;
   const version=++request;lastFocus=document.activeElement;const content=panel.querySelector('.artifact-content'),download=panel.querySelector('a.artifact-download');download.hidden=true;download.removeAttribute('href');content.classList.remove('artifact-empty');content.textContent='正在读取…';panel.querySelector('.artifact-name').textContent=String(path).split(/[\\/]/).at(-1);panel.classList.add('open');panel.inert=false;scrim.hidden=false;panel.querySelector('.artifact-close').focus();
   const scope=context.mode==='desktop'?'desktop':'web:'+context.profile;const url=`/codex-api/v1/artifacts/${encodeURIComponent(scope)}/${encodeURIComponent(context.threadId)}?path=${encodeURIComponent(path)}`;
   try{const result=await api(url);if(version!==request)return;content.replaceChildren();panel.querySelector('.artifact-name').textContent=result.name;download.href=url+'&download=1';download.download=result.name;download.setAttribute('aria-label','下载 '+result.name);download.hidden=false;
@@ -35,8 +36,24 @@ export async function preview(path,context){
     else{
       const target=new URL('./file.html',import.meta.url);target.search=new URLSearchParams({source:context.mode,profile:context.profile||'',thread:context.threadId,path:requestedPath}).toString();
       openBrowser.href=result.open?.browser?url+'&open=1':target.href;
-      openNative.hidden=!browserState.localAccess;openNative.disabled=!result.open?.native;openNative.title=result.open?.native?'用电脑的默认程序打开原文件':'此文件暂不能用默认程序打开';
-      openNative.onclick=async()=>{if(openNative.disabled)return;openNative.disabled=true;openError.hidden=true;try{const ticket=await api(url.split('?')[0]+'/open',{path});if(version!==request)return;location.assign(ticket.url);openFile.open=false;}catch(error){if(version===request){openError.textContent=error.message;openError.hidden=false;}}finally{if(version===request)openNative.disabled=!result.open?.native;}};
+      openNative.title=result.open?.native?'用电脑的默认程序打开原文件':'此文件暂不能用默认程序打开';
+      openFolder.title=result.open?.folder?'在文件资源管理器中打开所在文件夹':'此文件暂不能打开所在文件夹';
+      for(const [button,enabled,body] of [[openNative,result.open?.native,{path}],[openFolder,result.open?.folder,{path,action:'folder'}]]){
+        button.hidden=!browserState.localAccess;button.disabled=!enabled;
+        button.onclick=async()=>{
+          if(button.disabled)return;
+          button.disabled=true;openError.hidden=true;
+          try{
+            const ticket=await api(url.split('?')[0]+'/open',body);
+            if(version!==request)return;
+            location.assign(ticket.url);openFile.open=false;
+          }catch(error){
+            if(version===request){openError.textContent=error.message;openError.hidden=false;}
+          }finally{
+            if(version===request)button.disabled=!enabled;
+          }
+        };
+      }
       openFile.hidden=false;
     }
     if(result.kind==='image'){const button=document.createElement('button');button.className='preview-image';button.title='放大查看';button.setAttribute('aria-label','放大查看 '+result.name);const image=document.createElement('img');image.src=url+'&raw=1';image.alt=result.name;image.onerror=()=>{if(version!==request)return;content.classList.add('artifact-empty');content.textContent='浏览器无法预览此图片，可点击上方按钮下载查看。';};button.append(image);button.onclick=()=>viewer.open(image.src,result.name,button);content.append(button);}

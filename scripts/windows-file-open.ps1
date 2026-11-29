@@ -15,13 +15,24 @@ try {
     if(!$auth.authenticated -or !$auth.local){throw 'Local authentication is unavailable.'}
     $body=@{token=$ticket}|ConvertTo-Json -Compress
     $result=Invoke-RestMethod -Uri ($BaseUrl.TrimEnd('/')+'/codex-api/v1/artifacts/local-open/consume') -Method Post -WebSession $session -Headers @{'X-CSRF-Token'=$auth.csrf} -ContentType 'application/json' -Body $body -TimeoutSec 15
-    $file=[string]$result.path
+    $target=[string]$result.path
+    if($target -notmatch '^[a-zA-Z]:[\\/]' -or $target.Substring(2).Contains(':')){throw 'Invalid local path.'}
     $allowed='.pdf .txt .md .markdown .log .json .jsonc .csv .tsv .yaml .yml .toml .xml .png .jpg .jpeg .webp .gif .avif .bmp .tif .tiff .heic .doc .docx .xls .xlsx .ppt .pptx .odt .ods .odp .rtf .mp3 .wav .flac .m4a .mp4 .mkv .mov .avi .webm .html .htm'.Split(' ')
-    if($result.action -ne 'open' -or $file -notmatch '^[a-zA-Z]:[\\/]' -or $file.Substring(2).Contains(':') -or $allowed -notcontains [IO.Path]::GetExtension($file).ToLowerInvariant() -or !(Test-Path -LiteralPath $file -PathType Leaf)){throw 'File cannot be opened.'}
     $info=New-Object Diagnostics.ProcessStartInfo
-    $info.FileName=$file
+    $info.FileName=$target
     $info.UseShellExecute=$true
-    $info.WorkingDirectory=[IO.Path]::GetDirectoryName($file)
+    switch -CaseSensitive ($result.action) {
+        'open' {
+            if($allowed -notcontains [IO.Path]::GetExtension($target).ToLowerInvariant() -or !(Test-Path -LiteralPath $target -PathType Leaf)){throw 'File cannot be opened.'}
+            $info.WorkingDirectory=[IO.Path]::GetDirectoryName($target)
+        }
+        'folder' {
+            if(!(Test-Path -LiteralPath $target -PathType Container)){throw 'Folder cannot be opened.'}
+            $info.Verb='open'
+            $info.WorkingDirectory=$target
+        }
+        default {throw 'Invalid file-open action.'}
+    }
     if($PlanOnly){@{path=$info.FileName;useShellExecute=$info.UseShellExecute}|ConvertTo-Json -Compress;exit 0}
     [Diagnostics.Process]::Start($info)|Out-Null
 } catch {

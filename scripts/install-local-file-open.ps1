@@ -17,7 +17,7 @@ $marker=Join-Path $directory 'local-file-open.json'
 if($Check){
     if(!(Test-Path -LiteralPath ($key+'\shell\open\command')) -or (Get-Item -LiteralPath ($key+'\shell\open\command')).GetValue('') -ne $command){throw 'Protocol handler does not match.'}
     $record=Get-Content -LiteralPath $marker -Raw|ConvertFrom-Json
-    if($record.version -ne 1 -or $record.protocol -ne 'codex-local-file'){throw 'Protocol marker does not match.'}
+    if($record.version -ne 1 -or $record.protocol -ne 'codex-local-file' -or $record.folder -ne $true){throw 'Protocol marker does not match.'}
     @{installed=$true;protocol='codex-local-file';helper=$helper;baseUrl=$origin.AbsoluteUri}|ConvertTo-Json
     exit 0
 }
@@ -34,6 +34,6 @@ New-Item -Path ($key+'\shell\open\command') -Force|Out-Null
 Set-Item -LiteralPath $key -Value 'URL:Codex local file opener'
 New-ItemProperty -LiteralPath $key -Name 'URL Protocol' -Value '' -PropertyType String -Force|Out-Null
 Set-Item -LiteralPath ($key+'\shell\open\command') -Value $command
-$record=@{version=1;protocol='codex-local-file';baseUrl=$origin.AbsoluteUri;helper=$helper;installedAt=[DateTime]::UtcNow.ToString('o')}
+$record=@{version=1;protocol='codex-local-file';folder=$true;baseUrl=$origin.AbsoluteUri;helper=$helper;installedAt=[DateTime]::UtcNow.ToString('o')}
 [IO.File]::WriteAllText($marker,($record|ConvertTo-Json),[Text.UTF8Encoding]::new($false))
 @{installed=$true;protocol='codex-local-file';backup=$backup}|ConvertTo-Json
