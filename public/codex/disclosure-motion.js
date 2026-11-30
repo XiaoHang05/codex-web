@@ -1,4 +1,4 @@
-import {nearBottom,defaultBottomThreshold} from './scroll-policy.js';
+import {bottomDistance,nearBottom,defaultBottomThreshold} from './scroll-policy.js';
 // Each action chooses its edge from the current conversation viewport.
 const scrollOwners=new WeakMap();
 // Contain wheel/touch scrolling only while the work list actually overflows.
@@ -33,20 +33,43 @@ export function disclosureAnchor(disclosure,closing,{edge=()=>disclosure.getBoun
  const viewport=messages||candidate;
  const direction=nearBottom(viewport)?'up':'down';
  disclosure.dataset.expansionDirection=direction;
- const scroller=candidate,readEdge=direction==='up'?edge:()=>disclosure.getBoundingClientRect().top,fixedEdge=readEdge();
+ const pinBottom=closing&&direction==='up'&&!!messages;
+ const initialGap=pinBottom?bottomDistance(messages):0;
  const containers=[...new Set([local,candidate,messages].filter(Boolean))];
- // Anchor the actual panel edge, not total scrollHeight. A capped inner work
- // list can change height without changing its parent's scrollHeight, and can
- // hit scrollTop=0 during collapse. Let the outer timeline absorb the remainder.
+ // When the timeline is returning to bottom, keep a nested panel anchored
+ // within its work list. That list may run out of room to scroll upward.
+ const edgeContainers=pinBottom?(local?[local]:[]):containers;
+ const readEdge=direction==='up'?()=>edge()-(pinBottom&&local?local.getBoundingClientRect().top:0):()=>disclosure.getBoundingClientRect().top;
+ const fixedEdge=edgeContainers.length?readEdge():0;
  let started=false,finished=false,endEdge=fixedEdge,progress=()=>0;
- const anchor={direction,scroller,
+ const ownsScroll=()=>disclosure.isConnected&&(!started||scrollOwners.get(viewport)===anchor);
+ const anchor={direction,scroller:candidate,
   start(){started=true;for(const container of containers)scrollOwners.set(container,anchor);},
   // Measure the reachable final edge synchronously, without painting the final
   // layout. Short timelines can no longer support the original scroll offset.
-  plan(change,undo){const positions=containers.map(container=>container.scrollTop);try{change();for(const container of containers)container.scrollTop+=readEdge()-fixedEdge;endEdge=readEdge();}finally{undo();containers.forEach((container,index)=>{container.scrollTop=positions[index];});}},
+  plan(change,undo){
+   if(!edgeContainers.length)return;
+   const positions=edgeContainers.map(container=>container.scrollTop);
+   try{change();for(const container of edgeContainers)container.scrollTop+=readEdge()-fixedEdge;endEdge=readEdge();}
+   finally{undo();edgeContainers.forEach((container,index)=>{container.scrollTop=positions[index];});}
+  },
   track(readProgress){progress=readProgress;},
-  release(){finished=true;anchor.restore();for(const container of containers)if(scrollOwners.get(container)===anchor)scrollOwners.delete(container);},
-  restore(){if(!disclosure.isConnected||started&&scrollOwners.get(messages||candidate)!==anchor)return;const fraction=finished?1:Math.max(0,Math.min(1,progress()||0)),target=fixedEdge+(endEdge-fixedEdge)*fraction;for(const container of containers){const delta=readEdge()-target;if(Math.abs(delta)>.1)container.scrollTop+=delta;}}
+  release(){
+   const resumeBottom=pinBottom&&ownsScroll();
+   finished=true;anchor.restore();
+   for(const container of containers)if(scrollOwners.get(container)===anchor)scrollOwners.delete(container);
+   if(resumeBottom)messages.dispatchEvent(new Event('disclosure-bottom-restored'));
+  },
+  restore(){
+   if(!ownsScroll())return;
+   const fraction=finished?1:Math.max(0,Math.min(1,progress()||0));
+   const target=fixedEdge+(endEdge-fixedEdge)*fraction;
+   for(const container of edgeContainers){const delta=readEdge()-target;if(Math.abs(delta)>.1)container.scrollTop+=delta;}
+   if(pinBottom){
+    const gap=initialGap*(1-fraction);
+    messages.scrollTop=gap>0?messages.scrollHeight-messages.clientHeight-gap:messages.scrollHeight;
+   }
+  }
  };
  return anchor;
 }

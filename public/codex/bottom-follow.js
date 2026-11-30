@@ -18,6 +18,7 @@ export function bottomFollow(scroller){
   lastTop=top;
  },{passive:true});
  scroller.addEventListener('disclosure-interaction',()=>{following=false;});
+ scroller.addEventListener('disclosure-bottom-restored',()=>{following=true;lastTop=scroller.scrollTop;});
  const resize=new ResizeObserver(sync),observed=new Set();
  const observe=()=>{
   const next=new Set([scroller,...scroller.children]);
