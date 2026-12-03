@@ -1,13 +1,14 @@
-import {openDownPopover,closeDownPopover} from './popover-motion.js';
+import {openDownPopover,closeDownPopover,openUpPopover,closeUpPopover} from './popover-motion.js';
 
-export function mountDetailsMenu(details){
+export function mountDetailsMenu(details,{placement='below'}={}){
  const summary=details.querySelector(':scope>summary'),panel=details.querySelector(':scope>.menu-panel');
+ const openPopover=placement==='above'?openUpPopover:openDownPopover,closePopover=placement==='above'?closeUpPopover:closeDownPopover;
  let expanded=details.open;
- const open=()=>{expanded=true;details.open=true;summary.setAttribute('aria-expanded','true');openDownPopover(panel);};
+ const open=()=>{expanded=true;details.open=true;summary.setAttribute('aria-expanded','true');openPopover(panel);};
  const close=(restoreFocus=false)=>{
   if(!expanded)return;
   expanded=false;summary.setAttribute('aria-expanded','false');
-  closeDownPopover(panel,()=>{if(!expanded)details.open=false;});
+  closePopover(panel,()=>{if(!expanded)details.open=false;});
   if(restoreFocus)summary.focus({preventScroll:true});
  };
  summary.setAttribute('aria-expanded',String(expanded));

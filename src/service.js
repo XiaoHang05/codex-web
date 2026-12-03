@@ -21,10 +21,10 @@ import {conversationCommands} from './conversation-commands.js';
 import {accountSubscription} from './account-subscription.js';
 import {updateAppearance} from '../public/codex/appearance.js';
 import {ProjectNotifications,projectNotificationsRoute} from './project-notifications.js';
-import {createReleaseAssets} from './release-assets.js';
+import {agentShellVersion,codexShell,createAgentShellAssets} from './agent-shell.js';
 
 export const contractVersion=1;
-export const embeddingFeatures={pinnedAssets:true};
+export const embeddingFeatures={pinnedAssets:true,agentShell:agentShellVersion};
 export const apiPrefix='/codex-api/v1';
 const packageVersion=JSON.parse(fs.readFileSync(path.join(packageRoot,'package.json'),'utf8')).version;
 
@@ -171,7 +171,7 @@ export async function createCodexWeb(options) {
     const publicLogin=req.path==='/login.html'||req.path==='/vendor/webauthn.js'||req.path.startsWith('/icons/');
     if(publicLogin)return next();
     try{ctx.auth.requireSession(req);next();}catch(error){if(error.status===401)res.redirect('/login?next='+encodeURIComponent(req.originalUrl));else next(error);}
-  },options.assetVersion?createReleaseAssets(path.join(packageRoot,'public','codex'),options.assetVersion):express.static(path.join(packageRoot,'public','codex'),{dotfiles:'deny',redirect:true}));
+  },createAgentShellAssets(codexShell,options.assetVersion));
   middleware.use((error,req,res,next)=>{if(res.headersSent){res.destroy();return;}res.status(error.status||500).json({error:error.status?error.message:'Codex Web 服务错误'});});
 
   return {contractVersion,middleware,context:ctx,async close(){

@@ -2,8 +2,8 @@ import {sidebarLongPressMs} from './sidebar-press.js';
 import {openDownPopover,closeDownPopover} from './popover-motion.js';
 
 export const mobileSidebarQuery='(max-width:760px), (pointer:coarse) and (max-width:1024px)';
-export function mountMobileSidebarShortcut({toggle,settings,notice=()=>{}}){
-  const key='codex-mobile-sidebar-shortcut',mobile=matchMedia(mobileSidebarQuery);
+export function mountMobileSidebarShortcut({toggle,settings,notice=()=>{},storageKey='codex-mobile-sidebar-shortcut'}){
+  const key=storageKey,mobile=matchMedia(mobileSidebarQuery);
   const number=(value,fallback)=>typeof value==='number'&&Number.isFinite(value)?Math.max(0,Math.min(1,value)):fallback;
   function read(){try{const saved=JSON.parse(localStorage.getItem(key)||'null');return {enabled:saved?.enabled!==false,x:number(saved?.x,1),y:number(saved?.y,.64)};}catch{return {enabled:true,x:1,y:.64};}}
   let state=read(),press,menu,suppressUntil=0,touchContextUntil=0,feedback;

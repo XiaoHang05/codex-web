@@ -1,0 +1,282 @@
+<!-- agent:head -->
+<link rel="stylesheet" href="/codex/adapters/antigravity/settings.css">
+<!-- /agent:head -->
+
+<!-- agent:new-action -->
+<button type="button" class="icon-button" id="btn-open-desktop-dispatch" title="桌面端新建会话" aria-label="桌面端新建会话"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg></button>
+<!-- /agent:new-action -->
+
+<!-- agent:sidebar-filters -->
+<div class="filter-tabs" role="tablist" aria-label="来源">
+        <button type="button" role="tab" class="track-tab is-active" data-filter="all" aria-selected="true">全部</button>
+        <button type="button" role="tab" class="track-tab" data-filter="sdk" aria-selected="false">网页</button>
+        <button type="button" role="tab" class="track-tab" data-filter="desktop" aria-selected="false">桌面</button>
+      </div>
+<!-- /agent:sidebar-filters -->
+
+<!-- agent:sidebar-status -->
+<label class="check-line"><input type="checkbox" id="toggle-archived"> 显示已归档</label>
+<!-- /agent:sidebar-status -->
+
+<!-- agent:header-actions -->
+<button type="button" class="icon-button" id="btn-toggle-inspector" title="会话详情" aria-label="会话详情" aria-controls="orbital-inspector" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M15 5v14"/></svg><span class="count" id="artifact-badge" hidden>0</span></button>
+<!-- /agent:header-actions -->
+
+<!-- agent:thread-actions -->
+<button type="button" id="rename">重命名会话</button>
+<button type="button" id="btn-star-session">星标</button><button type="button" id="btn-pin-session">置顶</button>
+<button type="button" id="btn-archive-session">归档</button><button type="button" id="btn-delete-session" class="danger-text">删除</button>
+<button type="button" id="btn-theme-cycle">主题 <span id="theme-label">自动</span></button>
+<!-- /agent:thread-actions -->
+
+<!-- agent:welcome-mark -->
+<div class="welcome-mark"><img src="@@LOGO@@" width="64" height="64" alt=""></div>
+<!-- /agent:welcome-mark -->
+
+<!-- agent:welcome-extra -->
+<div class="notice warn" id="launchpad-provider-callout" hidden>
+            <span>未配置 SDK 模型凭据，SDK 会话无法发送消息。</span>
+            <span class="row-tight">
+              <button type="button" class="btn small" id="callout-open-provider">配置</button>
+              <button type="button" class="btn small" id="callout-use-cli">改用本机 CLI</button>
+            </span>
+          </div>
+<!-- /agent:welcome-extra -->
+
+<!-- agent:after-welcome -->
+<div class="timeline" id="chronicle-timeline" hidden></div>
+<!-- /agent:after-welcome -->
+
+<!-- agent:after-messages -->
+<button type="button" class="jump-latest" id="btn-jump-bottom" aria-label="跳到最新消息" hidden>↓</button>
+<!-- /agent:after-messages -->
+
+<!-- agent:before-composer -->
+<div class="queue-strip" id="composer-queue-strip" hidden></div>
+<!-- /agent:before-composer -->
+
+<!-- agent:before-input -->
+<div class="attachment-strip" id="attachment-strip" hidden></div><input type="file" id="attachment-file-input" multiple hidden>
+<!-- /agent:before-input -->
+
+<!-- agent:composer-actions -->
+<details class="agent-attachments"><summary class="composer-add-button" aria-label="添加附件" title="添加附件"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><div class="menu-panel"><button type="button" id="btn-attach-local">上传附件</button><button type="button" id="btn-attach-hub">选择已上传文件</button></div></details>
+<!-- /agent:composer-actions -->
+
+<!-- agent:composer-models -->
+<select id="composer-engine" aria-label="引擎">
+                  <option value="sdk">SDK</option>
+                  <option value="cli">本机 CLI</option>
+                </select>
+                <select id="composer-model" aria-label="模型"></select>
+                <select id="composer-thinking" aria-label="思考强度">
+                  <option value="minimal">最低</option>
+                  <option value="low">低</option>
+                  <option value="medium">中</option>
+                  <option value="high" selected>高</option>
+                  <option value="xhigh">极高</option>
+                </select>
+                <select id="composer-access" aria-label="访问权限">
+                  <option value="read-only">只读</option>
+                  <option value="workspace-write" selected>工作区读写</option>
+                  <option value="full-access">完全访问</option>
+                </select>
+                <select id="composer-approval" aria-label="审批策略">
+                  <option value="manual" selected>手动审批</option>
+                  <option value="automatic">自动审查</option>
+                  <option value="never">无需审批</option>
+                </select>
+<!-- /agent:composer-models -->
+
+<!-- agent:turn-actions -->
+<button class="icon-button danger-text" id="interrupt" title="中断当前任务" aria-label="中断当前任务" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+<!-- /agent:turn-actions -->
+
+<!-- agent:after-composer -->
+<div class="desktop-bar" id="desktop-live-bar" hidden>
+          <div>
+            <span class="signal-dot" id="desktop-radar-dot" data-running="false"></span>
+            <strong id="desktop-live-headline">桌面会话（只读）</strong>
+            <div class="muted small" id="desktop-live-subtext">内容来自本机 transcript.jsonl，文件变化后自动刷新。</div>
+          </div>
+          <div class="row-tight wrap">
+            <button type="button" class="btn small" id="btn-desktop-open-artifacts">生成文件</button>
+            <button type="button" class="btn small" id="btn-desktop-new-task">桌面端新建</button>
+            <button type="button" class="btn small primary" id="btn-fork-to-sdk" title="把最近对话作为上下文创建新的 SDK 会话">复制上下文到新会话</button>
+          </div>
+        </div>
+<!-- /agent:after-composer -->
+
+<!-- agent:column-handles -->
+
+<!-- /agent:column-handles -->
+
+<!-- agent:after-main -->
+<aside class="inspector" id="orbital-inspector" aria-label="详情" hidden>
+      <div class="inspector-head">
+        <div class="row-tight" role="tablist">
+          <button type="button" role="tab" class="insp-tab is-active" data-insp="artifacts" aria-selected="true">生成文件</button>
+          <button type="button" role="tab" class="insp-tab" data-insp="preview" aria-selected="false">文件预览</button>
+          <button type="button" role="tab" class="insp-tab" data-insp="telemetry" aria-selected="false">用量</button>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-inspector" aria-label="关闭">✕</button>
+      </div>
+      <div class="inspector-body">
+        <section id="insp-panel-artifacts">
+          <div class="list" id="artifact-list"></div>
+          <div class="preview-box" id="artifact-viewer" hidden></div>
+        </section>
+        <section id="insp-panel-preview" hidden>
+          <div class="search-row">
+            <input type="text" id="preview-path-input" placeholder="文件路径（相对工作目录或绝对路径）" aria-label="文件路径">
+            <button type="button" class="btn small" id="btn-preview-go">打开</button>
+          </div>
+          <div class="preview-box" id="file-preview-stage"><p class="muted">点击消息中的文件链接，或输入路径打开。</p></div>
+        </section>
+        <section id="insp-panel-telemetry" hidden>
+          <div class="metric-grid" id="telemetry-summary-cards"></div>
+          <div class="list" id="telemetry-step-list"></div>
+        </section>
+      </div>
+    </aside>
+<button type="button" class="inspector-backdrop" id="inspector-backdrop" aria-label="关闭详情" hidden></button>
+<!-- /agent:after-main -->
+
+<!-- agent:settings -->
+<dialog class="dialog" id="settings-dialog" aria-labelledby="settings-dialog-title">
+    <div class="dialog-head">
+      <h2 id="settings-dialog-title">设置</h2>
+      <button type="button" class="icon-btn" data-close-dialog="settings-dialog" aria-label="关闭">✕</button>
+    </div>
+    <div class="dialog-tabs" role="tablist">
+      <button type="button" class="d-tab is-active" data-dtab="provider">模型凭据</button>
+      <button type="button" class="d-tab" data-dtab="notifications">项目通知</button>
+      <button type="button" class="d-tab" data-dtab="runtime">运行状态</button>
+    </div>
+
+    <form id="provider-form" class="dialog-body">
+      <div class="form-grid">
+        <label>提供方
+          <select id="cfg-provider">
+            <option value="gemini">Gemini Developer API</option>
+            <option value="vertex">Vertex AI</option>
+            <option value="openai">OpenAI 兼容接口</option>
+          </select>
+        </label>
+        <label>默认模型
+          <input type="text" id="cfg-default-model" placeholder="gemini-4-hydrogen" required>
+        </label>
+      </div>
+      <label>API Key <span class="muted" id="cfg-key-hint"></span>
+        <span class="search-row">
+          <input type="password" id="cfg-api-key" autocomplete="off" placeholder="留空表示不修改">
+          <button type="button" class="btn small" id="btn-clear-api-key">清除</button>
+        </span>
+      </label>
+      <label>Base URL（OpenAI 兼容必填，其他可选）
+        <input type="url" id="cfg-base-url" placeholder="https://example.com/v1">
+      </label>
+      <div class="form-grid" id="cfg-vertex-fields">
+        <label>Vertex Project<input type="text" id="cfg-vertex-project"></label>
+        <label>Vertex Location<input type="text" id="cfg-vertex-location" placeholder="us-central1"></label>
+      </div>
+      <div class="form-grid">
+        <label>默认思考强度
+          <select id="cfg-thinking-level">
+            <option value="minimal">minimal</option><option value="low">low</option><option value="medium">medium</option><option value="high">high</option><option value="xhigh">xhigh</option>
+          </select>
+        </label>
+        <label>服务层级
+          <select id="cfg-service-tier">
+            <option value="standard">standard</option><option value="priority">priority</option><option value="flex">flex</option>
+          </select>
+        </label>
+      </div>
+      <label>附加系统指令（可选，作用于所有 SDK 会话）
+        <textarea id="cfg-system-instructions" rows="3"></textarea>
+      </label>
+      <div class="dialog-foot">
+        <button type="button" class="btn" data-close-dialog="settings-dialog">取消</button>
+        <button type="submit" class="btn primary">保存</button>
+      </div>
+    </form>
+
+    <section id="notifications-section" class="dialog-body" hidden>
+      <p class="muted" id="host-notice-banner"></p>
+      <div class="between">
+        <label class="check-line"><input type="checkbox" id="proj-notice-default"> 新项目默认开启</label>
+        <span class="row-tight">
+          <button type="button" class="btn small" id="btn-proj-notice-all-on">全部开启</button>
+          <button type="button" class="btn small" id="btn-proj-notice-all-off">全部关闭</button>
+        </span>
+      </div>
+      <div class="list" id="project-notice-list"></div>
+    </section>
+
+    <section id="runtime-section" class="dialog-body" hidden>
+      <div class="list" id="runtime-status-box"></div>
+      <div class="row-tight wrap">
+        <button type="button" class="btn small" data-agent-management id="btn-rt-start">启动 SDK 桥接</button>
+        <button type="button" class="btn small" data-agent-management id="btn-rt-restart">重启</button>
+        <button type="button" class="btn small danger" data-agent-management id="btn-rt-stop">停止</button>
+        <button type="button" class="btn small" data-agent-management id="btn-rt-logs">读取日志</button>
+      </div>
+      <pre class="log" id="runtime-logs-view"></pre>
+    </section>
+  </dialog>
+
+  <dialog class="dialog" id="dir-dialog" aria-labelledby="dir-dialog-title">
+    <div class="dialog-head">
+      <h2 id="dir-dialog-title">选择工作目录</h2>
+      <button type="button" class="icon-btn" data-close-dialog="dir-dialog" aria-label="关闭">✕</button>
+    </div>
+    <div class="dialog-body">
+      <div class="search-row">
+        <input type="text" id="dir-manual-input" placeholder="绝对路径">
+        <button type="button" class="btn small" id="btn-dir-jump">转到</button>
+        <button type="button" class="btn small" id="btn-dir-up">上级</button>
+      </div>
+      <div class="list" id="dir-list"></div>
+      <div class="dialog-foot">
+        <button type="button" class="btn" data-close-dialog="dir-dialog">取消</button>
+        <button type="button" class="btn primary" id="btn-dir-confirm">使用此目录</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="dialog" id="desktop-dispatch-dialog" aria-labelledby="desktop-dispatch-title">
+    <div class="dialog-head">
+      <h2 id="desktop-dispatch-title">桌面端新建会话</h2>
+      <button type="button" class="icon-btn" data-close-dialog="desktop-dispatch-dialog" aria-label="关闭">✕</button>
+    </div>
+    <form id="desktop-dispatch-form" class="dialog-body">
+      <p class="muted">使用本机已登录的 Antigravity 在桌面端创建会话。创建后可以在网页查看进度。</p>
+      <div class="form-grid">
+        <label>标题（可选）<input type="text" id="desk-title"></label>
+        <label>模型
+          <select id="desk-model">
+            <option value="pro" selected>pro</option>
+            <option value="flash">flash</option>
+            <option value="flash_lite">flash_lite</option>
+          </select>
+        </label>
+      </div>
+      <label>标签（逗号分隔，可选）<input type="text" id="desk-tags"></label>
+      <label>初始消息<textarea id="desk-prompt" rows="4" required></textarea></label>
+      <div class="dialog-foot">
+        <button type="button" class="btn" data-close-dialog="desktop-dispatch-dialog">取消</button>
+        <button type="submit" class="btn primary">创建</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialog" id="hub-uploads-dialog" aria-labelledby="hub-uploads-title">
+    <div class="dialog-head">
+      <h2 id="hub-uploads-title">选择已上传文件</h2>
+      <button type="button" class="icon-btn" data-close-dialog="hub-uploads-dialog" aria-label="关闭">✕</button>
+    </div>
+    <div class="dialog-body">
+      <div class="list" id="hub-uploads-list"></div>
+    </div>
+  </dialog>
+<!-- /agent:settings -->

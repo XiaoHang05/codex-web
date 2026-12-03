@@ -3,7 +3,7 @@
   "version": "0.1.2",
   "private": true,
   "type": "module",
-  "description": "Self-hosted Codex Web client with an optional desktop adapter",
+  "description": "Self-hosted Agent Web shell with Codex and Antigravity browser adapters",
   "engines": {
     "node": ">=22.13"
   },

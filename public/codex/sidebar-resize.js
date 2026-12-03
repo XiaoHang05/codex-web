@@ -1,5 +1,5 @@
-export function sidebarResize(sidebar){
- const key='codex-sidebar-width',mobile=matchMedia('(max-width:760px)');
+export function sidebarResize(sidebar,{storageKey='codex-sidebar-width'}={}){
+ const key=storageKey,mobile=matchMedia('(max-width:760px)');
  const handle=document.createElement('div');handle.className='sidebar-resizer';handle.tabIndex=0;handle.setAttribute('role','separator');handle.setAttribute('aria-label','调整侧边栏宽度');handle.setAttribute('aria-orientation','vertical');sidebar.append(handle);
  const limit=()=>Math.max(220,Math.min(520,innerWidth-360));
  const apply=value=>{const width=Math.round(Math.max(220,Math.min(limit(),value)));document.body.style.setProperty('--sidebar-width',width+'px');handle.setAttribute('aria-valuemin','220');handle.setAttribute('aria-valuemax',String(limit()));handle.setAttribute('aria-valuenow',String(width));return width;};

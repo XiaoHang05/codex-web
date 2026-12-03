@@ -1,6 +1,7 @@
 import {mountExternalLinkPreviews} from './external-links.js';
 mountExternalLinkPreviews();
-import {mobileSidebarQuery,mountMobileSidebarShortcut} from './mobile-sidebar.js';
+import {mountMobileSidebarShortcut} from './mobile-sidebar.js';
+import {mountShellSidebar} from './shell-sidebar.js';
 import {sidebarIcon,sidebarActionButton} from './sidebar-actions.js';
 import {projectNotificationControls} from './project-notifications-ui.js';
 import {sidebarResize} from './sidebar-resize.js';
@@ -330,18 +331,11 @@ function renderThreads(){
   }
   if(historyLoaded&&!groups.size){const p=document.createElement('p');p.className='muted';p.textContent=query?'没有匹配的会话':'暂无会话';box.append(p);}projectControls.sync({search:!!query});syncProjectNotificationButtons();scroller.scrollTop=scroll;
 }
-function sidebar(show){if(matchMedia(mobileSidebarQuery).matches){document.body.classList.toggle('sidebar-open',show);$('sidebar-scrim').hidden=!show;$('sidebar').inert=!show;}else document.body.classList.toggle('sidebar-collapsed',!show);$('toggle-sidebar').setAttribute('aria-expanded',String(show));}
-bind('toggle-sidebar',()=>{sidebar(true);if(matchMedia(mobileSidebarQuery).matches)$('close-sidebar').focus({preventScroll:true});else $('search').focus();});bind('close-sidebar',()=>{sidebar(false);$('toggle-sidebar').focus();});bind('sidebar-scrim',()=>sidebar(false));$('search').oninput=renderThreads;
+const {mobile,set:sidebar,toggle:toggleSidebar,sync:syncSidebar}=mountShellSidebar({ready:()=>!booting});
+$('search').oninput=renderThreads;
 bind('new-project',()=>openProjectPicker(true));bind('project-directory',()=>{if(selected?.cwd)showProjectInfo(selected.cwd);else openProjectPicker();});
 sidebarResize($('sidebar'));
-const mobile=matchMedia(mobileSidebarQuery);
-mobile.addEventListener('change',()=>{
-  document.body.classList.remove('sidebar-open','sidebar-collapsed');
-  $('sidebar-scrim').hidden=true;$('sidebar').inert=booting||mobile.matches;
-  $('toggle-sidebar').setAttribute('aria-expanded',String(!mobile.matches));
-});
-$('sidebar').inert=booting||mobile.matches;
-if(!paneMode)mountMobileSidebarShortcut({toggle:()=>sidebar(!document.body.classList.contains('sidebar-open')),settings:document.querySelector('[data-panel="defaults"]'),notice});
+if(!paneMode)mountMobileSidebarShortcut({toggle:toggleSidebar,settings:document.querySelector('[data-panel="defaults"]'),notice});
 document.addEventListener('keydown',event=>{if(booting)return;if(event.key==='Escape'){sidebar(false);closeLayer($('account-modal'),()=>{$('account-modal').style.display='none';});}if((event.ctrlKey||event.metaKey)&&event.key==='k'){event.preventDefault();$('new').click();}});
 let defaultsPolicy={access:'workspace-write',approval:'manual'};let commandOptions={},pendingSkill=null,pendingImages=[],threadUsage=new Map();const modeStatus=document.createElement('div');modeStatus.className='composer-mode-status';document.querySelector('.composer').prepend(modeStatus);
 const queueBox=document.createElement('section');queueBox.className='composer-queue';queueBox.setAttribute('aria-label','待发送消息');queueBox.hidden=true;document.querySelector('.composer-wrap').insertBefore(queueBox,document.querySelector('.composer'));
@@ -750,7 +744,7 @@ if(!selected){
 }
 if(!query.has('fresh'))await workspace.restoreDraft();
 booting=false;delete document.body.dataset.booting;
-$('sidebar').inert=mobile.matches;
+syncSidebar();
 document.querySelector('.chat-header').inert=false;
 document.querySelector('.composer-wrap').inert=false;
 setInterval(()=>refresh().catch(()=>{}),30000);setInterval(()=>refreshDesktopMessages().catch(()=>{}),3000);

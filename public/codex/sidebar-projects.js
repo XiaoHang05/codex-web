@@ -1,4 +1,4 @@
-export function projectListControls(container,collapseButton){
+export function projectListControls(container,collapseButton,{storageKey='codex-collapsed-projects'}={}){
  const expanded=new Set();let search=false;
  function sync(options={}){
   search=options.search??search;
@@ -16,7 +16,7 @@ export function projectListControls(container,collapseButton){
  collapseButton.onclick=()=>{
   const projects=[...container.querySelectorAll(':scope>.project')];
   for(const project of projects)project.open=false;
-  try{localStorage.setItem('codex-collapsed-projects',JSON.stringify(projects.map(project=>project.dataset.project)));}catch{}
+  try{localStorage.setItem(storageKey,JSON.stringify(projects.map(project=>project.dataset.project)));}catch{}
  };
  return {sync};
 }
