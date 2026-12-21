@@ -58,7 +58,7 @@ import {groupProjectRows,orderProjectGroups,projectIdentity,projectSetting,proje
 import {chooseProject,projectInfo,setActionDisabled} from './project-picker.js';
 import {workspaceChrome} from './workspace-chrome.js';
 import {savedChat} from './chat-selection.js';
-import {paintLoad,waitForLive} from './chat-load.js';
+import {paintLoad,waitForLive,timedLoad,loadTimings} from './chat-load.js';
 import {slashCommands,commandDialog} from './slash-commands.js';
 import {limitedDesktop,limitedDesktopReason,relayDesktop,desktopFeatureAvailable} from './desktop-capabilities.js';
 import {statusView} from './native-status.js';
@@ -90,7 +90,19 @@ function finishViewLoad(load,text='',retry){
  cancelViewLoad();
  if(text)paintLoad(loadBanner,text,{retry});
 }
-const paneMode=new URLSearchParams(location.search).has('pane');const loginInfo=await session(AbortSignal.timeout(25000));const projectNoticeContainer=document.createElement('div');document.querySelector('[data-panel="notifications"]').append(projectNoticeContainer);const projectNotices=projectNotificationControls({container:projectNoticeContainer,request:api,notice});const serviceCapabilities=await loadingApi('/codex-api/v1/capabilities');Object.assign(browserState,serviceCapabilities.browserState);if(serviceCapabilities.standalone){const link=document.createElement('a');link.href='/codex/access.html';link.textContent='网站访问设置';document.querySelector('[data-panel="runtime"]').append(link);}let profile='default',settingsProfile='default',selected=null,rows=[],turnId=null,liveItems=new Map(),profiles=[],models=[],commandSkills=[];const feedbackThreads=new Set(),desktopFeedback=new Map();
+const paneMode=new URLSearchParams(location.search).has('pane');
+paintLoad(loadBanner,'正在确认登录状态…',{busy:true});
+const loginInfo=await timedLoad('登录状态',session(AbortSignal.timeout(25000)));
+paintLoad(loadBanner,'正在读取网页配置…',{busy:true});
+const fetchHistory=()=>timedLoad('会话列表',loadingApi('/codex-api/v1/history'));
+const initialHistory=fetchHistory();
+// History may finish before the controller is mounted. Attach a rejection
+// handler now and surface failures when the appropriate view consumes it.
+void initialHistory.catch(()=>{});
+const configuration=timedLoad('配置与能力',Promise.all(['capabilities','profiles','new-chat-defaults'].map(path=>loadingApi('/codex-api/v1/'+path))));
+const projectNoticeContainer=document.createElement('div');document.querySelector('[data-panel="notifications"]').append(projectNoticeContainer);const projectNotices=projectNotificationControls({container:projectNoticeContainer,request:api,notice});
+const [serviceCapabilities,initialProfiles,initialPreferences]=await configuration;
+Object.assign(browserState,serviceCapabilities.browserState);if(serviceCapabilities.standalone){const link=document.createElement('a');link.href='/codex/access.html';link.textContent='网站访问设置';document.querySelector('[data-panel="runtime"]').append(link);}let profile='default',settingsProfile='default',selected=null,rows=[],turnId=null,liveItems=new Map(),profiles=[],models=[],commandSkills=[];const feedbackThreads=new Set(),desktopFeedback=new Map();
 const recentActivity=recentThreadActivity(),recentView=recentThreadsView($('recent-threads'),row=>open(row).catch(error=>notice(error.message)),{render:chatRowActions,pinned:row=>!!pinnedThreads[row.key]});
 function renderRecent(){recentView.render(recentActivity.latest(rows),selected?.key,feedbackThreads);}
 let recentFrame=0;
@@ -193,7 +205,37 @@ function paintDesktopCapabilities(){
  if(limited){for(const id of ['steer','interrupt']){$(id).disabled=true;$(id).title=limitedDesktopReason;}$('send').disabled=!chatStateReady||!!turnId||sendingTurn||!!selected.protected||!!selected.accountMismatch||!!selected.conflict;$('send').title=turnId?'请等待当前任务完成；排队与插话请在 App 中操作':'发送文字（沿用 App 设置）';$('send').setAttribute('aria-label','发送文字');}
 }
 const desktopPages=historyPages({api:loadingApi,current:()=>selected,changed:items=>{if(desktopSnapshot)desktopState(desktopSnapshot);else render(items);},notice,scroller:$('messages')});
-async function refreshDesktopMessages(){const target=selected;if(target?.mode!=='desktop')return;if(limitedDesktopMode()||relayDesktopMode()){const result=await loadingApi(`/codex-api/v1/desktop/${target.threadId}/follow`,{});if(selected!==target)return;desktopState(result.state);}const result=await loadingApi(`/codex-api/v1/desktop/${target.threadId}/messages`);if(selected!==target)return;const stamp=JSON.stringify(result.messages);if(stamp!==desktopMessageStamp){desktopMessages=result.messages;desktopMessageStamp=stamp;if(desktopSnapshot)desktopState(desktopSnapshot);}}
+let desktopReadRevision=0;
+async function refreshDesktopMessages({follow=true}={}){
+  const target=selected;if(target?.mode!=='desktop')return;
+  const base='/codex-api/v1/desktop/'+target.threadId;
+  if(follow&&(limitedDesktopMode()||relayDesktopMode())){
+    const result=await loadingApi(base+'/follow',{});
+    if(selected!==target)return;
+    desktopState(result.state);
+  }
+  const revision=++desktopReadRevision;
+  const result=await loadingApi(base+'/messages');
+  if(selected!==target||revision!==desktopReadRevision)return;
+  const stamp=JSON.stringify(result.messages);
+  if(stamp!==desktopMessageStamp){
+    desktopMessages=result.messages;desktopMessageStamp=stamp;
+    if(desktopSnapshot)desktopState(desktopSnapshot);
+  }
+}
+// App Tools and the relay poll on the server every 3s. Renew their 90s
+// subscription in the foreground without duplicating every native poll.
+let pollingDesktop=null,nextDesktopRenewal=0;
+async function pollDesktop(){
+  const target=selected;
+  if(target?.mode!=='desktop'||viewLoad||pollingDesktop===target||document.hidden)return;
+  if((limitedDesktopMode()||relayDesktopMode())&&Date.now()<nextDesktopRenewal)return;
+  pollingDesktop=target;
+  try{
+    await refreshDesktopMessages();
+    if(selected===target)nextDesktopRenewal=Date.now()+30000;
+  }finally{if(pollingDesktop===target)pollingDesktop=null;}
+}
 const inputScope=()=>selected?`${selected.mode}:${selected.mode==='web'?profile:'desktop'}:${selected.threadId}`:null;
 let restoreView=null,viewTimer,stopViewSettling;
 function storedView(scope){try{return JSON.parse(localStorage.getItem('codex-view:'+scope)||'null');}catch{return null;}}
@@ -308,7 +350,23 @@ function stateLabel(value){const raw=String(value||''),short=raw.replace(/^桌�
 let activityRefreshTimer=null;
 let historyLoaded=false;
 function refreshAfterActivity(){if(activityRefreshTimer)return;activityRefreshTimer=setTimeout(()=>{activityRefreshTimer=null;void refresh().catch(()=>{});},1000);}
-async function refresh(){rows=await loadingApi('/codex-api/v1/history');historyLoaded=true;if(selected?.mode==='web'){const current=rows.find(row=>row.threadId===selected.threadId&&row.sources.includes('web:'+profile));if(current){selected.accountMismatch=current.accountMismatch;if(current.accountMismatch)for(const id of ['send','steer'])$(id).disabled=true;}}renderThreads();}
+let latestHistory;
+function refresh(request=fetchHistory()){
+  // A later read supersedes an older response. Callers that need the index
+  // for selection or creation must still wait for the latest read to apply.
+  const pending=request.then(next=>{
+    if(pending!==latestHistory)return latestHistory;
+    applyHistory(next);
+  },error=>{
+    if(pending!==latestHistory)return latestHistory;
+    throw error;
+  });
+  latestHistory=pending;
+  return pending;
+}
+function applyHistory(next){
+  rows=next;historyLoaded=true;
+  if(selected?.mode==='web'){const current=rows.find(row=>row.threadId===selected.threadId&&row.sources.includes('web:'+profile));if(current){selected.accountMismatch=current.accountMismatch;if(current.accountMismatch)for(const id of ['send','steer'])$(id).disabled=true;}}renderThreads();}
 function renderThreads(){
   renderRecent();
   const box=$('threads'),scroller=$('sidebar-history'),scroll=scroller.scrollTop;
@@ -442,6 +500,18 @@ const commandMenu=slashCommands($('input'),composerCommands,notice);
 composerAdd({refreshSkills:refreshCommandSkills,button:$('composer-add'),input:$('input'),commands:composerCommands,skills:()=>commandSkills,rows:()=>rows,notice,closeSlash:()=>commandMenu.close(),append:text=>{const input=$('input');input.value+=(input.value&&!input.value.endsWith('\n')?'\n':'')+text+'\n';input.dispatchEvent(new Event('input',{bubbles:true}));workspace.saveDraft();},attachImages:async files=>{const tab=workspace.activeId();if(pendingImages.length+files.length>8)throw Error('一条消息最多添加 8 张图片');const images=await Promise.all(files.map(imageInput));if(workspace.activeId()!==tab){notice('会话已切换，请在当前会话重新添加图片');return;}pendingImages.push(...images);paintCommandOptions();workspace.saveDraft();}});
 restoreCommandOptions();
 $('reasoning').menuExtras=()=>{const model=models.find(model=>model.model===$('composer-model').value)||models.find(model=>model.isDefault)||models[0],tiers=model?.serviceTiers?.length?model.serviceTiers:(model?.additionalSpeedTiers||[]).map(id=>({id})),fast=tiers.find(tier=>['fast','priority'].includes(tier.id)),checked=['fast','priority','ultrafast'].includes(commandOptions.serviceTier);return [{label:'快速模式',description:fast?'更快响应，可能增加用量':'当前模型未返回可用快速档位',checked,disabled:!fast&&!checked,run:()=>{commandOptions={...commandOptions,serviceTier:checked?'default':fast.id};localStorage.setItem('codex-command-options:'+(inputScope()||'new'),JSON.stringify(commandOptions));paintCommandOptions();workspace.saveDraft();}}];};
+// Open the live channel while IndexedDB restores the workspace. Capture its
+// first generation before a fast history response starts a web resume.
+const events=new EventSource('/codex-api/v1/events');
+events.addEventListener('ready',()=>{
+ liveReady=true;liveGeneration++;liveEvents.dispatchEvent(new Event('change'));
+ if(selected&&selected===readyThread&&!viewLoad&&!chatStateReady)void reconnectThread(selected);
+});
+events.addEventListener('error',()=>{
+ const connected=liveReady;
+ liveReady=false;
+ if(connected&&selected&&!viewLoad&&chatStateReady)void reconnectThread(selected);
+});
 const workspace=await workspaceChrome({$,notice,draftDatabase:browserState.queueDatabase+'-drafts',pinnedRow:row=>!!pinnedThreads[row?.key],togglePin:row=>sidebarAction('threadPin',row.key,!pinnedThreads[row.key]),attachments:()=>({skill:pendingSkill,images:pendingImages}),restoreAttachments:attachments=>{pendingSkill=attachments.skill&&typeof attachments.skill.name==='string'&&typeof attachments.skill.path==='string'?{name:attachments.skill.name,path:attachments.skill.path}:null;pendingImages=Array.isArray(attachments.images)?attachments.images.filter(image=>image?.type==='image'&&typeof image.url==='string'&&/^data:image\/(?:png|jpeg|webp);base64,/.test(image.url)).map(image=>({type:'image',url:image.url})):[];paintCommandOptions();},options:()=>commandOptions,reasoningOptions,restoreComposer:composer=>modelSelection.restore(composer),restoreOptions:options=>{commandOptions={...options};if(selected)delete commandOptions.cwd;localStorage.setItem('codex-command-options:'+(inputScope()||'new'),JSON.stringify(commandOptions));paintCommandOptions();},activateDraftProfile:async id=>{if(id===profile)return;if(!profiles.some(row=>row.id===id)){notice('草稿对应的配置已移除，请重新选择配置');return;}profile=id;await modelCatalog();void account(id).catch(error=>notice(error.message));},selected:()=>selected,profile:()=>profile,rows:()=>rows,items:()=>displayedItems,open,renderThreads,transcript:()=>displayedItems.filter(item=>['userMessage','agentMessage'].includes(item.type)).map(item=>(item.type==='userMessage'?'用户':'Codex')+'：\n'+text(item)).join('\n\n'),preview:file=>preview(file,{mode:selected.mode,profile,threadId:selected.threadId}),clear:()=>{if(mobile.matches)sidebar(false);stopViewSettling?.();restoreView=null;selected=null;modelSelection.reset();desktopPages.reset();turnId=null;liveItems.clear();desktopSnapshot=null;void loadQueue();conversationUI.goal(null);render([]);$('title').textContent='新聊天';$('source').textContent='';stateLabel('');$('input').value='';$('access').value=defaultsPolicy.access;$('approval').value=defaultsPolicy.approval;$('access').syncAppearance();$('approval').syncAppearance();for(const id of ['send','input'])$(id).disabled=false;for(const id of ['steer','interrupt'])$(id).disabled=true;commandOptions={};pendingSkill=null;pendingImages=[];paintCommandOptions();localStorage.removeItem('codex-last-view'+(paneMode?':side':''));const address=new URL(location.href);for(const key of ['thread','profile','source','fresh'])address.searchParams.delete(key);history.replaceState(null,'',address);void prepareDraft().catch(()=>{});}});
 $('input').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.repeat&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229&&!matchMedia('(pointer:coarse)').matches){event.preventDefault();$('send').click();}});
 $('input').addEventListener('paste',event=>{const files=[...event.clipboardData?.items||[]].filter(item=>item.kind==='file'&&item.type.startsWith('image/')).map(item=>item.getAsFile()).filter(Boolean);if(!files.length)return;event.preventDefault();const plain=event.clipboardData.getData('text/plain');if(plain){$('input').setRangeText(plain,$('input').selectionStart,$('input').selectionEnd,'end');$('input').dispatchEvent(new Event('input',{bubbles:true}));}const tab=workspace.activeId();pendingPaste=Promise.all(files.map(imageInput)).then(images=>{if(workspace.activeId()!==tab)return;if(pendingImages.length+images.length>8)throw Error('单条消息最多附加 8 张图片');pendingImages.push(...images);paintCommandOptions();workspace.saveDraft();}).catch(error=>notice('粘贴图片失败：'+error.message));});
@@ -466,17 +536,21 @@ async function open(row,{restorePosition=true,carryDraft=false}={}){
     if(selected!==row)return;
     $('access').value=pref.access;$('approval').value=pref.approval;$('access').syncAppearance();$('approval').syncAppearance();
     let resumeGeneration=null,resumeRevision=null;
-    const catalog=modelCatalog();void catalog.catch(()=>{});
+    const catalog=timedLoad('模型列表与设置',modelCatalog());void catalog.catch(()=>{});
     if(row.mode==='web'&&profile!==previousProfile)void account(profile).catch(error=>notice(error.message));
     commandSkills=[];void refreshCommandSkills().catch(error=>{if(selected===row)notice('技能读取失败：'+error.message);});
     if(row.mode==='desktop'){
       paintLoad(loadBanner,'正在读取桌面聊天记录…',{busy:true});
       desktopPages.reset(row);
-      await Promise.all([refreshDesktopMessages(),desktopPages.start()]);
+      await Promise.all([timedLoad('桌面输入记录',refreshDesktopMessages({follow:false})),timedLoad('桌面历史首屏',desktopPages.start())]);
     }else{
       paintLoad(loadBanner,'正在打开网页会话…',{busy:true});
+      // Allow a nearly ready stream to cover the snapshot. A slow or unavailable
+      // stream must not prevent reading history; connectThread will reconcile it.
+      if(!liveReady)await waitForLive(liveEvents,()=>liveReady,load.signal,'',200).catch(()=>{});
+      if(selected!==row||load.signal.aborted)return;
       const generation=liveReady?liveGeneration:null,revision=webStateRevision;
-      const resumed=await rpc('thread/resume',{threadId:row.threadId},profile,loadingApi);
+      const resumed=await timedLoad('网页会话恢复',rpc('thread/resume',{threadId:row.threadId},profile,loadingApi));
       if(selected!==row||load.signal.aborted)return;
       modelSelection.actual(resumed);
       if(resumed.thread?.id===row.threadId&&Array.isArray(resumed.thread.turns)){
@@ -515,17 +589,18 @@ async function connectThread(row,load,snapshotGeneration=null,snapshotRevision=n
  const desktop=row.mode==='desktop';
  while(selected===row&&!load.signal.aborted){
    paintLoad(loadBanner,desktop?'正在连接桌面会话…':'正在连接实时消息…',{busy:true});
-   await waitForLive(liveEvents,()=>liveReady,load.signal,'实时连接尚未就绪');
+   await timedLoad('等待实时连接',waitForLive(liveEvents,()=>liveReady,load.signal,'实时连接尚未就绪'));
    if(selected!==row||load.signal.aborted)return;
    const generation=liveGeneration;
    if(desktop){
-     const response=await loadingApi(`/codex-api/v1/desktop/${row.threadId}/follow`,{});
+     const response=await timedLoad('连接桌面会话',loadingApi(`/codex-api/v1/desktop/${row.threadId}/follow`,{}));
      if(selected!==row||load.signal.aborted)return;
+     nextDesktopRenewal=Date.now()+30000;
      if(response.state&&!desktopSnapshot)desktopState(response.state);
      await waitForLive(liveEvents,()=>!!desktopSnapshot||liveGeneration!==generation,load.signal,'桌面尚未同步当前会话');
    }else{
      paintLoad(loadBanner,'正在同步聊天记录…',{busy:true});
-     if(snapshotGeneration!==generation||snapshotRevision!==webStateRevision)await read(true);
+     if(snapshotGeneration!==generation||snapshotRevision!==webStateRevision)await timedLoad('网页记录同步',read(true));
    }
    if(liveReady&&generation===liveGeneration)return;
    if(desktop)desktopSnapshot=null;
@@ -656,7 +731,15 @@ const profileUI=profileManagementUI({$,selection:()=>settingsProfile,select:sele
 }});
 bind('account',async()=>{$('account-modal').style.display='flex';openLayer($('account-modal'));$('close-account').focus();await selectSettingsProfile(profile);const skills=await rpc('skills/list',{},settingsProfile);$('skills').textContent=(skills.data||[]).flatMap(r=>(r.skills||[]).map(s=>s.name)).join('\n')||'暂无技能';});
 bind('close-account',()=>{closeLayer($('account-modal'),()=>{$('account-modal').style.display='none';});$('account').focus();});$('profile').onchange=()=>{fillProfile();account().then(settingsInfo).catch(e=>notice(e.message));};
-for(const tab of document.querySelectorAll('[data-settings]'))tab.onclick=()=>{for(const button of document.querySelectorAll('[data-settings]')){button.classList.toggle('active',button===tab);button.setAttribute('aria-pressed',String(button===tab));}for(const panel of document.querySelectorAll('[data-panel]'))panel.hidden=panel.dataset.panel!==tab.dataset.settings;document.querySelector('.settings-scroll').scrollTop=0;};
+const timingPanel=document.createElement('section');
+$('runtime-info').before(timingPanel);
+function showTimings(){
+  const title=document.createElement('h3');
+  title.textContent='本页加载耗时 · 最近 / 最长';
+  timingPanel.replaceChildren(title);
+  for(const [label,value] of loadTimings())settingsRow(timingPanel,label,value);
+}
+for(const tab of document.querySelectorAll('[data-settings]'))tab.onclick=()=>{if(tab.dataset.settings==='runtime')showTimings();for(const button of document.querySelectorAll('[data-settings]')){button.classList.toggle('active',button===tab);button.setAttribute('aria-pressed',String(button===tab));}for(const panel of document.querySelectorAll('[data-panel]'))panel.hidden=panel.dataset.panel!==tab.dataset.settings;document.querySelector('.settings-scroll').scrollTop=0;};
 function settingsRow(parent,label,value){const row=document.createElement('div');row.className='settings-stat';const name=document.createElement('span');name.textContent=label;const detail=document.createElement('strong');detail.textContent=value??'未提供';row.append(name,detail);parent.append(row);}
 const quotaDate=value=>value?new Date(value*1000).toLocaleString('zh-CN',{hourCycle:'h23'}):'未提供';
 async function limits(){const id=settingsProfile,box=$('rate-limits');if(!isPlanProfile(id)){box.textContent='此配置使用 API，额度与费用由模型服务商管理。';return;}box.textContent='正在读取…';try{const result=await rpc('account/rateLimits/read',{},id);if(id!==settingsProfile)return;box.replaceChildren();const buckets=result.rateLimitsByLimitId||{codex:result.rateLimits};for(const [name,bucket]of Object.entries(buckets)){if(!bucket)continue;const card=document.createElement('div');card.className='quota-card';settingsRow(card,bucket.limitName||name,(bucket.planType||'').toUpperCase());for(const window of [bucket.primary,bucket.secondary].filter(Boolean)){const minutes=window.windowDurationMins;const label=minutes===10080?'每周额度':minutes===300?'5 小时额度':minutes?`${minutes} 分钟额度`:'额度窗口';settingsRow(card,label,`${Math.max(0,100-window.usedPercent)}% 剩余 · ${window.usedPercent}% 已用`);const meter=document.createElement('progress');meter.max=100;meter.value=Math.max(0,100-window.usedPercent);meter.setAttribute('aria-label',label+'剩余');card.append(meter);settingsRow(card,'自动恢复时间',quotaDate(window.resetsAt));}if(bucket.credits)settingsRow(card,'额外余额',bucket.credits.unlimited?'不限额':bucket.credits.balance||'0');if(bucket.individualLimit){const item=bucket.individualLimit;settingsRow(card,'月度额度',`${item.used} / ${item.limit}`);settingsRow(card,'月度恢复时间',quotaDate(item.resetsAt));}box.append(card);}const note=document.createElement('p');note.className='muted';note.textContent='窗口比例与账户累计 Token 分别展示；账单金额未由此接口提供。';box.append(note);}catch(error){box.textContent='暂时无法读取额度：'+error.message;}}
@@ -683,7 +766,7 @@ const login=loginFlow({rpc,currentProfile:()=>settingsProfile,container:$('login
 bind('device-login',()=>login.start());
 bind('account-logout',async()=>{if(!confirm('确认退出网页实例的账号？桌面账号保持。'))return;await rpc('account/logout',{},settingsProfile);await account();});
 bind('save-profile',async()=>{await api('/codex-api/v1/profiles',{id:settingsProfile,name:$('profile-name').value,provider:$('provider').value,model:$('model').value,baseUrl:$('base-url').value,apiKey:$('provider').value!=='chatgpt'?$('api-key').value:undefined,cwd:$('cwd').value},'PUT');$('api-key').value='';notice('配置已保存，网页实例下次启动后生效');});
-const events=new EventSource('/codex-api/v1/events');events.addEventListener('project-notifications',()=>void projectNotices.refresh());
+events.addEventListener('project-notifications',()=>void projectNotices.refresh());
 events.addEventListener('codex',event=>{const update=JSON.parse(event.data);if(update.profile===profile&&update.method==='thread/prediction/updated')predictions.notification(update.params);});
 events.addEventListener('composer-queue',event=>{const update=JSON.parse(event.data);if(update.scope===queueScope)void syncQueue().catch(()=>{});});
 events.addEventListener('composer-queue-dispatch',event=>{const update=JSON.parse(event.data);if(update.scope!==currentQueueScope()||selected?.mode!=='web')return;acceptQueuedUser(liveItems,update.draft);render([...liveItems.values()]);});
@@ -710,21 +793,12 @@ events.addEventListener('codex',event=>{const x=JSON.parse(event.data);if(x.meth
   if(x.params?.item?.questions?.length)void read().catch(()=>{});
   if(x.id!==undefined||x.method==='serverRequest/resolved')requests().catch(()=>{});
 });
-events.addEventListener('desktop',event=>{const x=JSON.parse(event.data),activity=desktopActivity(x.state),previous=desktopFeedback.get(x.threadId);desktopFeedback.set(x.threadId,activity.feedback);if(recentActivity.desktopChanged(x.threadId,x.state))markRecent('desktop',x.threadId);if(previous===undefined||activity.feedback!==previous)refreshAfterActivity();if(previous!==undefined&&activity.feedback!==previous)markFeedback('desktop',x.threadId);const row=rows.find(row=>row.threadId===x.threadId&&row.sources.includes('desktop'));if(row){const changed=row.running!==activity.running||row.needsAttention!==activity.needsAttention;row.running=activity.running;row.needsAttention=activity.needsAttention;if(changed){renderThreads();refreshAfterActivity();}}if(selected?.mode==='desktop'&&selected.threadId===x.threadId&&x.state){const oldUsers=desktopTurns(desktopSnapshot).flatMap(turn=>turn.items||[]).filter(item=>['userMessage','steeringUserMessage','steered'].includes(item.type)).map(item=>item.id).join('|');const newUsers=desktopTurns(x.state).flatMap(turn=>turn.items||[]).filter(item=>['userMessage','steeringUserMessage','steered'].includes(item.type)).map(item=>item.id).join('|');desktopState(x.state,{streaming:true});liveEvents.dispatchEvent(new Event('change'));if(oldUsers!==newUsers)refreshDesktopMessages().catch(()=>{});}});
+events.addEventListener('desktop',event=>{const x=JSON.parse(event.data),activity=desktopActivity(x.state),previous=desktopFeedback.get(x.threadId);desktopFeedback.set(x.threadId,activity.feedback);if(recentActivity.desktopChanged(x.threadId,x.state))markRecent('desktop',x.threadId);if(previous!==undefined&&activity.feedback!==previous||!rows.some(row=>row.threadId===x.threadId))refreshAfterActivity();if(previous!==undefined&&activity.feedback!==previous)markFeedback('desktop',x.threadId);const row=rows.find(row=>row.threadId===x.threadId&&row.sources.includes('desktop'));if(row){const changed=row.running!==activity.running||row.needsAttention!==activity.needsAttention;row.running=activity.running;row.needsAttention=activity.needsAttention;if(changed){renderThreads();refreshAfterActivity();}}if(selected?.mode==='desktop'&&selected.threadId===x.threadId&&x.state){const oldUsers=desktopTurns(desktopSnapshot).flatMap(turn=>turn.items||[]).filter(item=>['userMessage','steeringUserMessage','steered'].includes(item.type)).map(item=>item.id).join('|');const newUsers=desktopTurns(x.state).flatMap(turn=>turn.items||[]).filter(item=>['userMessage','steeringUserMessage','steered'].includes(item.type)).map(item=>item.id).join('|');desktopState(x.state,{streaming:true});liveEvents.dispatchEvent(new Event('change'));if(oldUsers!==newUsers&&previous!==undefined)refreshDesktopMessages({follow:false}).catch(()=>{});}});
 events.addEventListener('message-edited',event=>{const update=JSON.parse(event.data);if(update.scope!==currentQueueScope())return;discardEditedTurn(update.replacedTurnId);if(selected?.mode==='web')void read().catch(()=>{});else void refreshDesktopMessages().catch(()=>{});});
 events.addEventListener('desktop-offline',event=>{if(serviceCapabilities.desktop.capabilities?.transport&&JSON.parse(event.data||'{}').transport!==serviceCapabilities.desktop.capabilities.transport)return;for(const row of rows)if(row.sources.includes('desktop')){row.running=false;row.needsAttention=false;}renderThreads();if(selected?.mode==='desktop'){
  const row=selected;desktopSnapshot=null;stateLabel('桌面离线，不会自动接管');setThreadReady(false);
  if(!viewLoad&&row===readyThread)paintLoad(loadBanner,'桌面已离线 · 可查看已加载的聊天记录',{retry:()=>void reconnectThread(row)});
 }});
-events.addEventListener('ready',()=>{
- liveReady=true;liveGeneration++;liveEvents.dispatchEvent(new Event('change'));
- if(selected&&selected===readyThread&&!viewLoad&&!chatStateReady)void reconnectThread(selected);
-});
-events.addEventListener('error',()=>{
- const connected=liveReady;
- liveReady=false;
- if(connected&&selected&&!viewLoad&&chatStateReady)void reconnectThread(selected);
-});
 const query=new URLSearchParams(location.search);
 // A new entry opens the latest messages; a reload keeps this reading position.
 const restoreInitialPosition=['reload','back_forward'].includes(performance.getEntriesByType('navigation')[0]?.type);
@@ -732,17 +806,24 @@ let lastView;try{lastView=JSON.parse(localStorage.getItem('codex-last-view'+(pan
 if(query.get('profile'))profile=query.get('profile');
 else if(!query.has('thread')&&lastView?.profile)profile=lastView.profile;
 else if(!query.has('thread')&&workspace.draftProfile())profile=workspace.draftProfile();
-paintLoad(loadBanner,'正在读取网页配置…',{busy:true});
-await loadingApi('/codex-api/v1/application');profiles=await loadingApi('/codex-api/v1/profiles');
+profiles=initialProfiles;
 if(!profiles.some(row=>row.id===profile))profile='default';
-const initialPreferences=await loadingApi('/codex-api/v1/new-chat-defaults');
+
 defaultsPolicy=initialPreferences.defaults;sidebarOrder=initialPreferences.sidebarOrder||sidebarOrder;
 projectNames=initialPreferences.projectNames||{};pinnedProjects=initialPreferences.pinnedProjects||{};pinnedThreads=initialPreferences.pinnedThreads||{};
 applyAppearance(initialPreferences.appearance);
-paintLoad(loadBanner,'正在加载项目与会话列表…',{busy:true});
-await refresh();settingsProfile=profile;
-void account().catch(error=>notice(error.message));
 const requested=query.get('thread')||(query.has('fresh')?null:lastView?.threadId);
+const historyReady=refresh(initialHistory);
+if(requested){
+  paintLoad(loadBanner,'正在加载项目与会话列表…',{busy:true});
+  await historyReady;
+}else{
+  // An independent draft does not need the session index. Saved chats still
+  // require an exact account/source match before opening the native thread.
+  void historyReady.catch(error=>notice('会话列表加载失败，可在侧栏刷新 · '+error.message));
+}
+settingsProfile=profile;
+void account().catch(error=>notice(error.message));
 if(requested){
   const source=query.get('source'),explicit=query.has('thread'),row=savedChat(rows,{threadId:requested,key:explicit?undefined:lastView?.key,principal:explicit?undefined:lastView?.principal,mode:source==='desktop'?'desktop':query.has('profile')?'web':explicit?undefined:lastView?.mode,profile:source==='desktop'?undefined:query.get('profile')||(!explicit?lastView?.profile:undefined)});
   if(row)await open(row,{restorePosition:restoreInitialPosition}).catch(()=>{});
@@ -751,7 +832,7 @@ if(requested){
 if(!selected){
  if(requested)paintLoad(loadBanner,'未找到要打开的会话，请从项目列表选择');
  else paintLoad(loadBanner,'正在准备新聊天…',{busy:true});
- try{await modelCatalog();if(!requested)paintLoad(loadBanner,'');}
+ try{await timedLoad('模型列表与设置',modelCatalog());if(!requested)paintLoad(loadBanner,'');}
  catch(error){paintLoad(loadBanner,'新聊天配置加载失败 · '+error.message,{retry:()=>location.reload()});}
  void refreshCommandSkills().catch(()=>{});
 }
@@ -761,6 +842,12 @@ booting=false;delete document.body.dataset.booting;
 syncSidebar();
 document.querySelector('.chat-header').inert=false;
 document.querySelector('.composer-wrap').inert=false;
-setInterval(()=>refresh().catch(()=>{}),30000);setInterval(()=>refreshDesktopMessages().catch(()=>{}),3000);
+setInterval(()=>{if(!document.hidden)void refresh().catch(()=>{});},30000);
+setInterval(()=>void pollDesktop().catch(()=>{}),3000);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)return;
+  void refresh().catch(()=>{});
+  nextDesktopRenewal=0;void pollDesktop().catch(()=>{});
+});
 
 setInterval(()=>refreshGoal().catch(()=>{}),5000);

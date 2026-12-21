@@ -73,6 +73,14 @@ export async function createCodexWeb(options) {
   internal.get('/api/capabilities',(req,res)=>res.json({contractVersion,apiPrefix,standalone:!options.embedded,desktop:{enabled:!!ctx.desktopAdapter,...(ctx.desktop.capabilities?{capabilities:ctx.desktop.capabilities}:{})},browserState:{queueDatabase:'codex-web-composer-queue',...options.browserState},features:{chat:true,attachments:true,approvals:true}}));
   internal.get('/api/application',(req,res)=>res.json({service:'codex-web',version:packageVersion,contractVersion,hotReload:!!options.embedded,release:options.assetVersion||null}));
   internal.get('/api/health',(req,res)=>res.json({ready:true,service:'codex-web',contractVersion}));
+  let pendingHistory;
+  internal.use((req,res,next)=>{
+    if(!['GET','HEAD'].includes(req.method)){
+      pendingHistory=null;
+      res.once('finish',()=>{pendingHistory=null;});
+    }
+    next();
+  });
   internal.get('/api/profiles',(req,res)=>res.json(ctx.config.profiles));
   internal.put('/api/profiles',async(req,res)=>res.json(await codex.updateProfile(req.body,ctx.save)));
   internal.get('/api/status',async(req,res)=>{
@@ -80,10 +88,19 @@ export async function createCodexWeb(options) {
     if(ctx.desktop.capabilities?.transport==='stdio-relay-v1')try{connected=(await ctx.desktop.status()).connected===true;}catch{connected=false;}
     res.json({codex:codex.status(),desktop:{enabled:!!ctx.desktopAdapter,connected,...(ctx.desktop.capabilities?{capabilities:ctx.desktop.capabilities}:{})}});
   });
-  internal.get('/api/history',async(req,res)=>res.json(await historyList(ctx)));
+  // Sidebar and notification discovery both walk the same native history.
+  // Only share concurrent reads in this authenticated service, never a result
+  // from a completed scan or one that started before a mutation.
+  function readHistory(){
+    if(pendingHistory)return pendingHistory;
+    const scan=historyList(ctx).finally(()=>{if(pendingHistory===scan)pendingHistory=null;});
+    pendingHistory=scan;
+    return scan;
+  }
+  internal.get('/api/history',async(req,res)=>res.json(await readHistory()));
   internal.all('/api/project-notifications',(req,res)=>projectNotificationsRoute(req,res,{
     policy:projectNotifications,auth:ctx.auth,
-    discover:async()=>{const rows=await historyList(ctx);return rows.map(row=>row.cwd);},
+    discover:async()=>{const rows=await readHistory();return rows.map(row=>row.cwd);},
     status:()=>({masterEnabled:options.notificationStatus?.().masterEnabled,codexEnabled:preferences.value.notifications.codex.enabled,names:preferences.value.projectNames||{}}),
     changed:()=>emit('project-notifications',{revision:projectNotifications.value.revision}),
   }));

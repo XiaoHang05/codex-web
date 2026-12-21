@@ -47,6 +47,26 @@ test('desktop adapter defaults off and does not construct a socket',async()=>{
   assert.equal((await request('/codex-api/v1/desktop-models')).response.status,409);
   assert.deepEqual((await request('/codex-api/v1/history')).value,[]);
 });
+test('history and notification discovery share only a pending scan, including failure recovery',async()=>{
+  const ctx=running.service.context,original=ctx.desktopAdapter;
+  let calls=0;
+  ctx.desktopAdapter={list:async()=>{
+    calls++;
+    await new Promise(resolve=>setTimeout(resolve,150));
+    if(calls===2)throw Error('fixture unavailable');
+    return [];
+  }};
+  try{
+    const [history,projects]=await Promise.all([request('/codex-api/v1/history'),request('/codex-api/v1/project-notifications')]);
+    assert.equal(history.response.status,200);
+    assert.equal(projects.response.status,200);
+    assert.equal(history.response.headers.get('cache-control'),'no-store');
+    assert.equal(calls,1);
+    assert.equal((await request('/codex-api/v1/history')).response.status,500);
+    assert.equal((await request('/codex-api/v1/history')).response.status,200);
+    assert.equal(calls,3);
+  }finally{ctx.desktopAdapter=original;}
+});
 test('foreign origins and writes without CSRF are rejected',async()=>{
   assert.equal((await request('/codex-api/v1/health',{headers:{Origin:'https://foreign.invalid'}})).response.status,403);
   assert.equal((await request('/codex-api/v1/appearance',{method:'PUT',body:{columnWidth:900},headers:{'X-CSRF-Token':''}})).response.status,403);

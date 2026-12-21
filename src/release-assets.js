@@ -36,6 +36,11 @@ export function createReleaseAssets(directory, version, {mountPath='/codex', ind
     if (inside(file) && !relative.split(/[\\/]/).some(part => part.startsWith('.')) && /\.(?:m?js|css|html|webmanifest)$/.test(file) && isAsset(relative)) {
       const content = rewrite(fs.readFileSync(file, 'utf8'));
       req.url = original;
+      // Only cache commit-addressed code and styles. HTML selects the active
+      // release on each visit, and API responses never reach this handler.
+      if (version && original.startsWith('/_releases/'+version+'/') && /\.(?:m?js|css)$/.test(relative)) {
+        res.set('Cache-Control','private, max-age=31536000, immutable');
+      }
       res.type(path.extname(file)).send(content);
       return;
     }

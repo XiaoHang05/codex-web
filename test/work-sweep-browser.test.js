@@ -43,7 +43,7 @@ test('work sweep crosses once and retains its clock through streaming replacemen
    // Chromium may round the same millisecond timestamp differently on reassignment.
    assert(Number.isFinite(continuity.originalStart)&&Number.isFinite(continuity.newStart));
    assert(Math.abs(continuity.originalStart-continuity.newStart)<1e-9);
-   assert(continuity.after>=continuity.before&&continuity.after-continuity.before<100);
+   assert(continuity.after-continuity.before>=-1e-9&&continuity.after-continuity.before<100);
    const frames=await page.evaluate(()=>{
     const label=document.querySelector('.work-live-text'),animation=label.getAnimations()[0];animation.pause();
     const positions=[];

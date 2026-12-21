@@ -37,7 +37,9 @@ test('new chat keeps the draft and plan controls, and activity searches preserve
       const page=await browser.newPage({viewport:{width,height},colorScheme:scheme,isMobile:width<760,hasTouch:width<760}),errors=[];
       page.setDefaultTimeout(7000);
       page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
+      const gate=Promise.withResolvers();
       await page.route('**/codex-api/v1/history',async route=>{
+        await gate.promise;
         const history=await (await route.fetch()).json();
         const row=history.find(row=>row.threadId===thread.id);
         await route.fulfill({json:[{...row,name:'优化聊天界面',needsAttention:true},
@@ -46,6 +48,11 @@ test('new chat keeps the draft and plan controls, and activity searches preserve
       });
       await page.goto(new URL('?fresh=1',running.url).href);
       await page.waitForSelector('body:not([data-booting]) .start-view');
+      assert.equal(await page.isEnabled('#send'),true);
+      await page.fill('#input','保留草稿');
+      gate.resolve();
+      await page.waitForSelector('.start-list .activity-open');
+      assert.equal(await page.inputValue('#input'),'保留草稿');
       await page.emulateMedia({reducedMotion:width===320?'reduce':'no-preference'});
       const snapshot=async name=>{
         if(process.env.ACTIVITY_SCREENSHOTS)await page.screenshot({animations:'disabled',path:path.join(process.env.ACTIVITY_SCREENSHOTS,name+'-'+width+'.png')});
@@ -54,7 +61,6 @@ test('new chat keeps the draft and plan controls, and activity searches preserve
       assert.equal(await page.locator('.start-list .activity-open').count(),3);
       assert.equal(await page.isVisible('#interrupt'),false);
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('.start-view').scrollWidth<=document.querySelector('#messages').clientWidth));
-      await page.fill('#input','保留草稿');
       await page.click('.start-actions button:nth-child(2)');
       assert.match(await page.inputValue('#input'),/^保留草稿\n\n请梳理/);
       await page.click('.start-plan');await page.waitForSelector('.start-plan[aria-pressed=true]');
@@ -84,6 +90,13 @@ test('new chat keeps the draft and plan controls, and activity searches preserve
       await page.keyboard.press('Control+k');
       await page.waitForSelector('.start-view');
       assert.equal(await page.locator('.start-view').count(),1);
+      if(width===1366){
+        await page.click('#account');
+        await page.click('[data-settings="runtime"]');
+        const stats=await page.locator('[data-panel="runtime"]').innerText();
+        assert.match(stats,/会话列表\s*\d+ \/ \d+ ms/);
+        assert.match(stats,/网页会话恢复/);
+      }
       assert.deepEqual(errors,[]);
       await page.close();
     }
