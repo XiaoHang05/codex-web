@@ -23,7 +23,8 @@ test('ordinary conversation links preview external JSONL files and retain downlo
     const call=manager.call.bind(manager);
     manager.call=async(instance,method,params)=>{
       const result=await call(instance,method,params);
-      if(method==='thread/read'&&result.thread?.id===thread.id){const linkPath=file.replaceAll('\\','/');result.thread.turns[0].items[1].text=`[正式预约全过程](<${linkPath}>)\n\n[文件 URL](<file://${linkPath}>)\n\n[日志行号](${encodeURI(file)}:2:1)`;}
+      // A complete resume snapshot can render without a second thread/read.
+      if(['thread/read','thread/resume'].includes(method)&&result.thread?.id===thread.id){const linkPath=file.replaceAll('\\','/');result.thread.turns[0].items[1].text=`[正式预约全过程](<${linkPath}>)\n\n[文件 URL](<file://${linkPath}>)\n\n[日志行号](${encodeURI(file)}:2:1)`;}
       return result;
     };
     browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});

@@ -1,0 +1,82 @@
+.codex-app[data-agent=codex]{
+  --start-ink:#315eae;
+  --start-bg:#edf4ff;
+  --start-muted:color-mix(in srgb,var(--fg) 70%,var(--page));
+}
+@media(prefers-color-scheme:dark){
+  .codex-app[data-agent=codex]{--start-ink:#9fc1ff;--start-bg:#252f43}
+}
+.activity-open svg,.start-view button svg,.search-box svg{
+  width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round
+}
+.search-box{display:flex;align-items:center;margin:12px 0 5px;padding-left:9px;border:1px solid var(--border);border-radius:10px;background:var(--page)}
+.search-box svg{color:var(--muted)}
+.search-box:focus-within{border-color:var(--start-ink)}
+.search-box input:focus{outline:none}
+.activity-filters{display:flex;gap:2px;padding-bottom:7px;border-bottom:1px solid var(--border);flex:none}
+.codex-app .activity-filters button{
+  flex:1;display:flex;align-items:center;justify-content:center;gap:4px;min-height:33px;padding:0 1px;
+  background:transparent;color:var(--start-muted);font-size:12px;border-radius:8px;white-space:nowrap
+}
+.activity-filters .count{font-weight:600;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
+.activity-filters button[aria-pressed=true]{background:var(--fg);color:var(--page)}
+.activity-filters button:not([aria-pressed=true]):hover,.activity-row:hover,.activity-row:has([aria-current=true]){background:var(--border)}
+.sidebar-history.filtering>:not(.activity-results),.activity-results[hidden],.embedded-chat .start-continue{display:none}
+.activity-heading{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--start-muted);padding:4px 7px}
+.codex-app .activity-heading button{font-size:inherit;background:transparent;color:var(--start-ink);padding:8px 0}
+.activity-heading button:hover{text-decoration:underline}
+.activity-row{display:flex;align-items:center;border-radius:10px;padding-right:3px}
+.codex-app .activity-open{display:flex;flex:1;align-items:center;gap:8px;background:transparent;color:var(--fg);text-align:left;padding:9px 7px}
+.activity-open .thread-activity:not([hidden]){position:relative;display:grid;place-items:center;width:16px;height:16px;flex:none}
+.activity-text{display:grid;gap:3px;flex:1}
+.activity-text>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;font-weight:500}
+.activity-text small{font-size:11px;color:var(--start-muted);font-weight:400}
+.start-view{width:100%;max-width:680px;margin:clamp(12px,6vh,78px) auto 16px;text-align:left;container-type:inline-size}
+.start-hero{
+  position:relative;isolation:isolate;overflow:hidden;padding:26px 5%;border-radius:20px;
+  background:linear-gradient(110deg,var(--start-bg),color-mix(in srgb,var(--start-bg) 35%,var(--page)));
+  border:1px solid color-mix(in srgb,var(--start-ink) 14%,var(--page))
+}
+.start-hero h2{font-size:clamp(20px,4.2cqw,28px);font-weight:600;line-height:1.35;margin:0 0 10px}
+.start-art{position:absolute;right:1%;top:0;width:34%;height:100%;z-index:-1;color:var(--start-ink)}
+.codex-app .start-project{display:flex;max-width:65%;align-items:center;gap:7px;color:var(--start-ink);font-size:14px;background:transparent;padding:6px 0}
+.start-project span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.start-project:hover span{text-decoration:underline}
+.start-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:13px 0 22px}
+.codex-app .start-actions button{
+  display:flex;gap:9px;align-items:center;justify-content:center;min-height:48px;font-size:14px;font-weight:500;
+  border:1px solid var(--border);background:var(--page);color:var(--fg);border-radius:13px;padding:8px 4px
+}
+.start-actions button svg{color:var(--start-ink)}
+.start-actions button:nth-child(2) svg{color:#159879}
+.start-actions button:nth-child(3) svg{color:#a17ad8}
+.start-actions button:hover,.start-view .activity-row:hover{background:var(--surface)}
+.start-actions button[aria-pressed=true]{background:var(--start-bg);border-color:var(--start-ink);color:var(--start-ink)}
+.start-continue .activity-heading{font-size:13px;padding:0 10px}
+.start-continue h3{font-weight:600;font-size:15px;margin:0;color:var(--fg)}
+.start-list .activity-row{border-top:1px solid var(--border);border-radius:0}
+.start-list .activity-open{padding:12px 10px;gap:10px;display:grid;grid-template-columns:16px minmax(0,1fr) auto;text-align:left}
+.start-list .activity-text{grid-column:2}
+.start-list .activity-status{grid-column:3}
+.start-list .thread-activity[hidden]{display:none}
+.chat-body:has(.start-view) .send-controls :is(#interrupt,#steer){display:none}
+.start-list .activity-text strong{font-size:14px}
+.start-list .activity-text small{font-size:12px}
+.activity-status{flex:none;font-size:12px;color:var(--muted);display:flex}
+.activity-status[data-state=attention]{color:light-dark(#925400,#f2ba65)}
+.activity-status[data-state=running]{color:var(--start-ink)}
+.activity-status[data-state=reply]{color:light-dark(#13744c,#62cf9e)}
+@container(max-width:430px){
+  .start-hero{padding:18px 15px;border-radius:16px}
+  .start-actions{gap:6px;margin:9px 0 15px}
+  .start-actions button{flex-direction:column;gap:5px!important;font-size:12px!important}
+  .start-list .activity-open{padding:10px 6px}
+}
+@media(max-height:720px),(max-width:760px){.start-view{margin-top:8px}.activity-filters button{min-height:38px}}
+@media(max-width:760px) and (max-height:780px){
+  .codex-app:has(.mobile-sidebar-shortcut:not([hidden])) .start-list .activity-open{padding-right:50px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .start-actions button,.activity-filters button,.activity-row{transition:background-color .16s,color .16s,border-color .16s}
+  .start-actions button:active{transform:scale(.98)}
+}

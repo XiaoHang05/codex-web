@@ -40,7 +40,9 @@ test('work sweep crosses once and retains its clock through streaming replacemen
     for(let index=0;index<25;index++)after=paint(index%2?'正在执行命令':'正在思考 '+index);
     return {originalStart,newStart:after.startTime,before,after:after.currentTime};
    });
-   assert.equal(continuity.originalStart,continuity.newStart);
+   // Chromium may round the same millisecond timestamp differently on reassignment.
+   assert(Number.isFinite(continuity.originalStart)&&Number.isFinite(continuity.newStart));
+   assert(Math.abs(continuity.originalStart-continuity.newStart)<1e-9);
    assert(continuity.after>=continuity.before&&continuity.after-continuity.before<100);
    const frames=await page.evaluate(()=>{
     const label=document.querySelector('.work-live-text'),animation=label.getAnimations()[0];animation.pause();

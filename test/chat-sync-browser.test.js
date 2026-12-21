@@ -70,6 +70,8 @@ test('resume history stays readable while pending queries and history reads stal
   await race.waitForFunction(()=>window.lifecycleSeen);
   releaseCatalog();releaseCatalog=null;
   await race.waitForFunction(()=>document.getElementById('chat-load').textContent.includes('同步聊天记录'));
+  // The browser paints the loading banner before the mock receives the read.
+  for(let i=0;!reads&&i<200;i++)await new Promise(resolve=>setTimeout(resolve,10));
   assert(reads>0,'a lifecycle change during loading must invalidate the resume shortcut');
   releaseRead();releaseRead=null;
   await race.waitForFunction(()=>document.getElementById('chat-load').hidden);
