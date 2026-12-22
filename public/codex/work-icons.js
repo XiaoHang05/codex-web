@@ -1,5 +1,8 @@
 // Fine outlined icons for work history; paths are static, never message HTML.
 const paths={
+ camera:'<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/>',
+ video:'<path d="M3 6h12v12H3z M15 10l6-4v12l-6-4z"/>',
+ upload:'<path d="M4 15v5h16v-5M12 15V4m-5 5 5-5 5 5"/>',
  commandExecution:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7 8 3 3-3 3m6 1h4"/>',
  fileChange:'<path d="m14.5 4.5 5 5M4 20l1.5-6L16 3.5a2.1 2.1 0 0 1 3 0l1.5 1.5a2.1 2.1 0 0 1 0 3L10 18.5 4 20Z"/>',
  imageView:'<rect x="6" y="3" width="15" height="15" rx="3"/><path d="m6 12 4-4 4 4 3-3 4 4M3 8l-1 11a3 3 0 0 0 3 3l11-1"/><circle cx="16.5" cy="7" r="1"/>',

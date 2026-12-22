@@ -31,7 +31,10 @@ test('new chat keeps the draft and plan controls, and activity searches preserve
   try{
     const {startStandalone}=await import('../src/standalone.js');
     running=await startStandalone({port:0});
-    const {thread}=await running.service.context.codex.rpc('default','thread/start',{cwd});
+    const manager=running.service.context.codex;
+    const instances=await Promise.all(Array.from({length:5},()=>manager.start('default')));
+    assert(instances[0]?.ready&&instances.every(instance=>instance===instances[0]));
+    const {thread}=await manager.rpc('default','thread/start',{cwd});
     browser=await (playwright.default||playwright).chromium.launch({...(process.env.CHROMIUM_BIN?{executablePath:process.env.CHROMIUM_BIN}:{channel:'msedge'}),headless:true});
     for(const [width,height,scheme] of [[1366,850,'light'],[390,844,'dark'],[320,640,'light']]){
       const page=await browser.newPage({viewport:{width,height},colorScheme:scheme,isMobile:width<760,hasTouch:width<760}),errors=[];
@@ -46,6 +49,11 @@ test('new chat keeps the draft and plan controls, and activity searches preserve
           {...row,threadId:'other',key:'other',name:'验证移动端布局',running:true},
           {...row,threadId:'third',key:'third',name:'整理项目文档'}]});
       });
+      if(width!==320)await page.route('**/codex-api/v1/capabilities',async route=>{
+        const value=await (await route.fetch()).json();
+        value.browserState.attachmentUpload={endpoint:'/fixture/uploads',directory:cwd};
+        await route.fulfill({json:value});
+      });
       await page.goto(new URL('?fresh=1',running.url).href);
       await page.waitForSelector('body:not([data-booting]) .start-view');
       assert.equal(await page.isEnabled('#send'),true);
@@ -58,6 +66,22 @@ test('new chat keeps the draft and plan controls, and activity searches preserve
         if(process.env.ACTIVITY_SCREENSHOTS)await page.screenshot({animations:'disabled',path:path.join(process.env.ACTIVITY_SCREENSHOTS,name+'-'+width+'.png')});
       };
       await snapshot('start');
+      await page.click('#composer-add');
+      const menu=page.locator('.composer-add-menu:not([inert])');
+      for(const label of ['上传文件','选择图片或视频','拍照','录像']){
+        assert.equal(await menu.getByText(label,{exact:true}).count(),0);
+      }
+      await menu.getByText('文件和文件夹',{exact:true}).click();
+      if(width===320){
+        await menu.getByText('添加图片',{exact:true}).waitFor();
+        await page.keyboard.press('Escape');
+        await page.click('#composer-add');
+      }else{
+        const [dialog]=await Promise.all([page.waitForEvent('filechooser'),menu.getByText('录像',{exact:true}).click()]);
+        assert.equal(await dialog.element().getAttribute('accept'),'video/*');
+        assert.equal(await dialog.element().getAttribute('capture'),'environment');
+        await dialog.setFiles([]);
+      }
       assert.equal(await page.locator('.start-list .activity-open').count(),3);
       assert.equal(await page.isVisible('#interrupt'),false);
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('.start-view').scrollWidth<=document.querySelector('#messages').clientWidth));

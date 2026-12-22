@@ -1,4 +1,4 @@
-import {api,browserState} from '/codex/common.js';
+import {api,browserState} from './common.js';
 let databasePromise;
 function database(){
  if(!databasePromise)databasePromise=new Promise((resolve,reject)=>{

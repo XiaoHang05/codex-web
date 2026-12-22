@@ -17,7 +17,12 @@
 | `notificationStatus()` | 可选，提供 `masterEnabled` 给项目设置界面展示；不允许项目规则开启宿主总开关 |
 | `privateRoots` | 附加禁止文件预览和下载的绝对目录；数据目录始终禁止 |
 | `browserState.queueDatabase` | 可选，保留原浏览器待发送队列数据库名；默认使用通用名称 |
+| `browserState.attachmentUpload` | 可选，通过 capabilities 返回同源分块上传地址 `endpoint` 和引擎可读的上传目录 `directory`。未配置时保留原有图片、文本导入和路径引用功能。 |
 | `assetVersion` | 可选，40 位提交 SHA；固定页面及浏览器模块资源版本，宿主须保留并路由旧发布物 |
+
+启用附件上传时，宿主须对上传端点执行相同的会话和 CSRF 检查。客户端向 `endpoint` POST `{id,name,size,identity}`，同一 id 重试时从已确认的 offset 继续。向 `endpoint/:id` PATCH 二进制分块，携带 `X-Upload-Offset`、`X-Upload-Length` 和 `X-Chunk-Sha256`，最后 POST `endpoint/:id/complete`。响应提供 `id,size,offset,chunkSize,completed`，完成时还要返回落盘后的文件名 `name`。
+
+选取、拍摄、粘贴和拖入的原文件立即上传。移除草稿附件不会删除已经保存的文件。发送消息时才附上目录与实际文件名组成的路径，图片在支持时另附预览。引擎按现有权限读取文件。上传过程中刷新页面后需重新选择本地文件。
 
 宿主必须先完成 Host、Origin、HTTPS 代理来源校验，再挂载模块。模块对接口执行会话检查、对写请求执行 CSRF 检查；宿主桥接还应在边界处重复这些检查，不能传入无条件放行的生产鉴权适配器。独立入口内置密码、通行密钥与会话实现，首次运行为空配置。
 

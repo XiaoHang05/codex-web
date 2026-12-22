@@ -53,7 +53,8 @@ export class CodexManager {
     const profile = this.profile(id);
     const existing = this.instances.get(id);
     if (existing?.ready) return existing;
-    if (existing?.starting) return existing.starting;
+    // launch() resolves without a value. Concurrent callers need the same instance.
+    if (existing?.starting) { await existing.starting; return existing; }
     const instance = { id, profile, requests: new Map(), approvals: new Map(), active: new Map(), loaded: new Set(), logs: [], sequence: 1, ready: false, startedAt: new Date().toISOString() };
     this.instances.set(id, instance);
     instance.starting = this.launch(instance);

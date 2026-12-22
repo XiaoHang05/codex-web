@@ -13,6 +13,7 @@ function fixture(pane=false){
  $('input').value='  message with image  ';
  const noop=()=>{};
  const context={$,pendingSkill:{name:'skill',path:'fixture'},pendingImages:[image],selected:null,profile:'fixture',
+  paneMode:pane,uploads:{entries:[{saved:'clip.mp4'}],items(){return this.entries;},restore(entries){this.entries=entries;}},
   predictions:{clear:noop},stopViewSettling:null,restoreView:null,saveView:noop,clearTimeout:noop,viewTimer:0,
   workspace:{matchesSelection:()=>true,saveDraft(){saved.push({text:$('input').value,images:[...context.pendingImages]});},selected(){if(!pane)$('input').value='';}},
   beginViewLoad:noop,webQuestionTurns:[],modelSelection:{reset:noop},chatStateReady:true,awaitingDesktopStart:false,
@@ -26,6 +27,7 @@ for(const pane of [false,true])test(`new chat carries text and attachments toget
  await f.context.open({key:'web:fixture:new',threadId:'new',sources:['web:fixture']},{carryDraft:true});
  assert.equal(f.$('input').value,'  message with image  ');
  assert.equal(f.context.pendingImages[0],image);
+ assert.equal(f.context.uploads.items()[0].saved,'clip.mp4');
  assert.equal(f.context.pendingSkill.name,'skill');
  assert.equal(f.saved.at(-1).text,'  message with image  ');
  assert.equal(f.saved.at(-1).images[0],image);

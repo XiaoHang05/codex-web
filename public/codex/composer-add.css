@@ -21,3 +21,14 @@
 .composer-add-option:focus-visible{outline:1px solid var(--muted);outline-offset:-2px;background:var(--surface)}
 .composer-add-empty{padding:12px;color:var(--muted);font-size:13px}
 @media(max-width:760px){.codex-app .composer-add-option{padding:9px 7px;gap:8px}.composer-add-option>span:last-child{gap:7px}.composer-add-menu{border-radius:13px}.codex-app .composer-add-button{width:26px;height:26px;flex-basis:26px}}
+.upload-tray:not([hidden]){display:flex;gap:6px;overflow-x:auto;padding:6px 2px;scrollbar-width:thin;overscroll-behavior-x:contain}
+.upload-card{display:flex;align-items:center;gap:6px;background:var(--page);border:1px solid var(--border);padding:6px 4px 6px 10px;border-radius:12px;flex:none;max-width:min(290px,95%)}
+.upload-info{display:grid;min-width:0;gap:3px}
+.upload-info>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upload-info strong{font-size:13px;font-weight:500}
+.upload-info small{font-size:11px;color:var(--muted)}
+.upload-card.failed small{color:light-dark(#aa3543,#ff908d)}
+.codex-app .upload-card button{background:transparent;color:var(--fg);padding:4px;font-size:12px;min-width:32px;min-height:32px}
+.codex-app .upload-card .upload-remove{font-size:20px;color:var(--muted)}
+.upload-card button:hover{background:var(--surface)}
+.upload-card img,.upload-card .image-thumbnail{width:38px;height:38px;object-fit:cover;border-radius:8px}
